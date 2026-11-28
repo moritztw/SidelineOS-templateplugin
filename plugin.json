@@ -1,0 +1,29 @@
+{
+  "id": "templateplugin",
+  "name": "Template Plugin",
+  "kurzbeschreibung": "Minimales, funktionsfreies Plugin-Template für SidelineOS-Core (SDK v2.0).",
+  "version": "2.0.0",
+  "sdkVersion": "2.0",
+  "minCoreVersion": "0.2.0",
+  "author": "moritztw",
+  "repositoryUrl": "https://github.com/moritztw/SIdelineOS-templateplugin",
+  "icon": "puzzle",
+  "permissions": [],
+  "navigation": {
+    "surface": "app",
+    "scopes": ["team"],
+    "sidebarGroups": [
+      {
+        "id": "general",
+        "label": "Allgemein",
+        "items": [
+          {
+            "id": "overview",
+            "label": "Übersicht",
+            "routeSegment": "overview"
+          }
+        ]
+      }
+    ]
+  }
+}

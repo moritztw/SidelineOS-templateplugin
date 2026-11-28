@@ -7,29 +7,24 @@ import zlib from 'node:zlib';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 
-const RESERVIERTE_PLUGIN_IDS = new Set([
-  'hub',
-  'settings',
-  'settings-hub',
-  'team-settings',
-  'sysadmin',
-  'invite',
-  'share',
-  'auth',
-  'login',
-  'api',
-  'plugins',
-]);
-
 const GUELTIGE_PERMISSIONS = new Set([
-  'team:read',
-  'team:roster-read',
-  's3:team-rw',
-  's3:cleanup-queue',
-  'db:plugin-tables',
-  'share:public-links',
+  'db:plugin-schema',
+  'storage:team-rw',
+  'storage:club-rw',
   'notifications:send',
   'notifications:channel',
+  'share:public-links',
+  'theme:presets',
+  'ui:account-panel',
+  'ui:club-panel',
+  'ui:system-panel',
+  'storage:provider',
+  'core:org-manage',
+  'core:users-manage',
+  'core:plugins-manage',
+  'core:storage-quota-manage',
+  'core:storage-nodes-manage',
+  'dev:git-install',
 ]);
 
 const GUELTIGE_ICONS = new Set([
@@ -38,34 +33,58 @@ const GUELTIGE_ICONS = new Set([
   'clipboard-check',
   'layers',
   'puzzle',
+  'users',
+  'hard-drive',
+  'mail',
+  'store',
+  'git-branch',
+  'shield',
 ]);
 
-test('plugin.manifest.json erfüllt alle Validierungsregeln von SidelineOS-Core (dev)', async () => {
-  const raw = await fs.readFile(path.join(ROOT_DIR, 'plugin.manifest.json'), 'utf8');
+const GUELTIGE_SURFACES = new Set(['app', 'headless', 'system']);
+const GUELTIGE_SCOPES = new Set(['club', 'team', 'global']);
+
+test('plugin.json erfüllt alle Validierungsregeln von SidelineOS-Core v0.2.0 (SDK v2.0)', async () => {
+  const raw = await fs.readFile(path.join(ROOT_DIR, 'plugin.json'), 'utf8');
   const manifest = JSON.parse(raw);
 
-  assert.match(manifest.id, /^[a-z0-9][a-z0-9-]{1,46}[a-z0-9]$/);
-  assert.equal(RESERVIERTE_PLUGIN_IDS.has(manifest.id), false);
+  assert.match(manifest.id, /^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/);
   assert.ok(manifest.name.trim().length > 0);
   assert.match(manifest.version, /^\d+\.\d+\.\d+/);
-  assert.equal(manifest.sdkVersion, '1.0');
-  assert.match(manifest.minCoreVersion, /^\d+\.\d+\.\d+/);
-  assert.match(manifest.dbPrefix, /^mod_[a-z0-9_]+_$/);
+  assert.equal(manifest.sdkVersion, '2.0');
+  assert.equal(manifest.minCoreVersion, '0.2.0');
   assert.ok(GUELTIGE_ICONS.has(manifest.icon));
-  assert.ok(manifest.status === 'AKTIV' || manifest.status === 'VORSCHAU');
-  assert.equal(typeof manifest.standardAktiviert, 'boolean');
   assert.ok(Array.isArray(manifest.permissions));
   for (const perm of manifest.permissions) {
-    assert.ok(GUELTIGE_PERMISSIONS.has(perm), `Unbekannte Permission: ${perm}`);
+    assert.ok(GUELTIGE_PERMISSIONS.has(perm), `Unbekannte SDK-v2-Permission: ${perm}`);
   }
-  assert.equal(typeof manifest.settingsAnker, 'object');
+
+  // 4-Ebenen-Navigation prüfen
+  assert.ok(manifest.navigation && typeof manifest.navigation === 'object');
+  assert.ok(GUELTIGE_SURFACES.has(manifest.navigation.surface));
+  assert.ok(Array.isArray(manifest.navigation.scopes) && manifest.navigation.scopes.length > 0);
+  for (const scope of manifest.navigation.scopes) {
+    assert.ok(GUELTIGE_SCOPES.has(scope), `Unbekannter Scope: ${scope}`);
+  }
+  if (manifest.navigation.sidebarGroups) {
+    assert.ok(manifest.navigation.sidebarGroups.length <= 3, 'Maximal 3 Sidebar-Gruppen erlaubt');
+    for (const group of manifest.navigation.sidebarGroups) {
+      assert.ok(group.id && group.label && Array.isArray(group.items));
+      for (const item of group.items) {
+        assert.match(item.routeSegment, /^[a-z0-9-]+$/);
+      }
+    }
+  }
+
   assert.match(manifest.repositoryUrl, /^https:\/\/github\.com\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/);
 });
 
-test('dist/client.js ist ein gültiges ESM-Bundle mit Core-ImportMap-Externals und semantischen sl-Tokens', async () => {
+test('dist/client.js ist ein gültiges SDK-v2.0-ESM-Bundle mit Core-Externals und sl-Tokens', async () => {
   const bundleCode = await fs.readFile(path.join(ROOT_DIR, 'dist/client.js'), 'utf8');
 
   assert.match(bundleCode, /from\s+["']@sidelineos\/plugin-sdk["']/);
+  assert.match(bundleCode, /\bdefinierePlugin\b/);
+  assert.doesNotMatch(bundleCode, /\buebersetzeSchluessel\b/);
   assert.match(bundleCode, /from\s+["']react\/jsx-runtime["']/);
   assert.doesNotMatch(bundleCode, /dangerouslySetInnerHTML/);
   assert.doesNotMatch(bundleCode, /\b(?:bg|text|border)-slate-\d+/);
@@ -75,27 +94,32 @@ test('dist/client.js ist ein gültiges ESM-Bundle mit Core-ImportMap-Externals u
   assert.match(bundleCode, /\btext-sl-heading\b/);
   assert.match(bundleCode, /\btext-sl-primary\b/);
   assert.match(bundleCode, /\btext-sl-muted\b/);
+  assert.match(bundleCode, /\bHauptAnsicht\b/);
   assert.match(bundleCode, /export\s*\{[\s\S]*default[\s\S]*\}/);
 });
 
-test('src/sdk.d.ts bildet die SDK-Erweiterungen aus Core Issue #13 (PR1–PR3) ab', async () => {
+test('src/sdk.d.ts bildet den vollständigen SDK-v2.0-Vertrag ab', async () => {
   const sdkTypes = await fs.readFile(path.join(ROOT_DIR, 'src/sdk.d.ts'), 'utf8');
 
-  assert.match(sdkTypes, /hideHubTile\?:\s*boolean/);
-  assert.match(sdkTypes, /themes\?:\s*PluginThemePreset\[\]/);
-  assert.match(sdkTypes, /preferredTheme\?:\s*string/);
-  assert.match(sdkTypes, /interface PluginProviderKontext/);
-  assert.match(sdkTypes, /interface PluginProviderProps/);
-  assert.match(sdkTypes, /SIDELINE_CSS_TOKENS/);
+  assert.match(sdkTypes, /SIDELINE_SDK_VERSION:\s*'2\.0'/);
+  assert.match(sdkTypes, /interface PluginNavigationManifest/);
+  assert.match(sdkTypes, /interface PluginStorageScope/);
+  assert.match(sdkTypes, /effektiveTeamRolle:\s*TeamRolle \| null/);
+  assert.match(sdkTypes, /isReadOnly:\s*boolean/);
+  assert.match(sdkTypes, /userGroups:\s*string\[\]/);
+  assert.match(sdkTypes, /HauptAnsicht\?:\s*ComponentType<PluginAnsichtProps>/);
+  assert.match(sdkTypes, /SettingsPanel\?:\s*ComponentType<PluginSettingsPanelProps>/);
+  assert.match(sdkTypes, /function definierePlugin/);
+  assert.match(sdkTypes, /function definiereBackendPlugin/);
 });
 
-test('Release-Packaging erzeugt valides USTAR .tar.gz ohne Symlinks oder Pfad-Traversal', async () => {
+test('Release-Packaging erzeugt valides USTAR .tar.gz mit plugin.json ohne Symlinks/Traversal', async () => {
   const { erzeugeTarGzBuffer } = await import(path.join(ROOT_DIR, 'scripts/pack.mjs'));
-  const manifestBuf = await fs.readFile(path.join(ROOT_DIR, 'plugin.manifest.json'));
+  const manifestBuf = await fs.readFile(path.join(ROOT_DIR, 'plugin.json'));
   const clientBuf = await fs.readFile(path.join(ROOT_DIR, 'dist/client.js'));
 
   const gz = erzeugeTarGzBuffer({
-    'plugin.manifest.json': manifestBuf,
+    'plugin.json': manifestBuf,
     'dist/client.js': clientBuf,
   });
 
@@ -125,14 +149,16 @@ test('Release-Packaging erzeugt valides USTAR .tar.gz ohne Symlinks oder Pfad-Tr
     offset += Math.ceil(size / 512) * 512;
   }
 
-  assert.deepEqual(eintraege, ['plugin.manifest.json', 'dist/client.js']);
+  assert.deepEqual(eintraege, ['plugin.json', 'dist/client.js']);
 });
 
-test('Release-Workflow installiert ohne Peer-Resolution-Fehler (--legacy-peer-deps)', async () => {
+test('Release-Workflow installiert mit --legacy-peer-deps und veröffentlicht plugin.json + .tar.gz', async () => {
   const workflow = await fs.readFile(
     path.join(ROOT_DIR, '.github/workflows/release.yml'),
     'utf8'
   );
   assert.match(workflow, /npm ci --legacy-peer-deps/);
   assert.match(workflow, /npm install --legacy-peer-deps/);
+  assert.match(workflow, /build-release\/\*\.tar\.gz/);
+  assert.match(workflow, /build-release\/plugin\.json/);
 });
