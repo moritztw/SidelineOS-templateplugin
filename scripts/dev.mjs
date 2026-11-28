@@ -300,6 +300,7 @@ function renderPreviewHtml(manifest) {
       locale: 'de',
       theme: 'dark',
       isReadOnly: false,
+      activeView: 'overview',
     };
 
     const root = createRoot(document.getElementById('plugin-root'));
@@ -316,25 +317,54 @@ function renderPreviewHtml(manifest) {
 
       const ctx = {
         pluginId: plugin.manifest.id,
-        club: { id: 'club-demo', name: 'FC Musterstadt', slug: 'fc-musterstadt' },
-        team: { id: 'team-demo', name: '1. Herren', clubId: 'club-demo', slug: '1-herren' },
-        clubRolle: 'club_admin',
-        teamRolle: 'coach',
-        effektiveTeamRolle: 'coach',
-        userGroups: ['trainerstab', 'kader'],
-        user: { id: 'user-demo', email: 'coach@musterstadt.example', name: 'Alex Trainer' },
-        activeView: 'overview',
-        isReadOnly: state.isReadOnly,
-        locale: state.locale,
-        benachrichtige: () => {},
-        navigiere: () => {},
-        apiFetch: async () => new Response(null, { status: 204 }),
-        storage: {
-          upload: async () => { throw new Error('Preview mode'); },
-          readUrl: () => '',
-          delete: async () => {},
-          list: async () => [],
+        club: {
+          id: 'club-demo',
+          slug: 'fc-musterstadt',
+          name: 'FC Musterstadt',
+          speicher: {
+            nodeId: 'default',
+            quotaBytes: null,
+            usedBytes: 0,
+            softLimitPercent: 90,
+            auslastungProzent: null,
+            softLimitErreicht: false,
+            hardLimitErreicht: false,
+          },
+          metadata: {},
+          erstelltAm: '2026-01-01T00:00:00.000Z',
         },
+        team: {
+          id: 'team-demo',
+          clubId: 'club-demo',
+          slug: '1-herren',
+          name: '1. Herren',
+          status: state.isReadOnly ? 'ARCHIVED' : 'ACTIVE',
+          akzentFarbe: '#38bdf8',
+          metadata: {},
+          erstelltAm: '2026-01-01T00:00:00.000Z',
+        },
+        isReadOnly: state.isReadOnly,
+        clubRolle: 'CLUB_ADMIN',
+        effektiveTeamRolle: 'TEAM_ADMIN',
+        user: {
+          uuid: 'user-demo',
+          benutzername: 'alex.trainer',
+          vollerName: 'Alex Trainer',
+          email: 'coach@musterstadt.example',
+          istSysadmin: false,
+          preferredLocale: state.locale,
+          metadata: {},
+          erstelltAm: '2026-01-01T00:00:00.000Z',
+        },
+        userGroups: ['Trainerstab', 'Kader'],
+        activeView: state.activeView,
+        navigateToView: (routeSegment) => {
+          state.activeView = routeSegment || 'overview';
+          renderPlugin();
+        },
+        locale: state.locale,
+        apiBaseUrl: '/api/v2/plugins/' + plugin.manifest.id + '/teams/team-demo',
+        apiFetch: async () => new Response(null, { status: 204 }),
       };
 
       if (plugin.HauptAnsicht) {

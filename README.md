@@ -11,6 +11,7 @@ Es erfüllt alle Manifest-, 4-Ebenen-Navigations-, Design-Token- und Bundle-Anfo
 ├── plugin.json                     # Deklaratives SDK-v2.0-Manifest (Single Source of Truth)
 ├── scripts/
 │   ├── build.mjs                   # esbuild -> dist/client.js (mit Core-ImportMap-Externals)
+│   ├── dev.mjs                     # Lokale Host-Vorschau auf Port 3000 (SDK-v2.0-ImportMap)
 │   └── pack.mjs                    # USTAR .tar.gz + .sha256 -> build-release/<id>.tar.gz
 ├── src/
 │   ├── sdk.d.ts                    # Lokale Typ-Verträge (@sidelineos/plugin-sdk v2.0.0)
@@ -23,6 +24,7 @@ Es erfüllt alle Manifest-, 4-Ebenen-Navigations-, Design-Token- und Bundle-Anfo
 
 ```bash
 npm install --legacy-peer-deps
+npm run dev         # Lokale SidelineOS-Host-Vorschau auf http://localhost:3000
 npm run lint        # TypeScript-Prüfung (tsc --noEmit)
 npm test            # Build + Contract-Tests (node:test)
 npm run pack:plugin # Erzeugt build-release/templateplugin.tar.gz + .sha256 + plugin.json
@@ -40,13 +42,23 @@ npm run pack:plugin # Erzeugt build-release/templateplugin.tar.gz + .sha256 + pl
 3. **Optional über System-Plugins:**
    - Mit `SidelineOS-plugin-store` über Katalog/Release-Management oder in Dev-Umgebungen (`ALLOW_DEV_PLUGINS=true`) über `SidelineOS-dev-git-tools`.
 
+## Verbindliche Navigations- & Design-Richtlinien (Core v0.2.0)
+
+Alle Plugins müssen die [Navigationsrichtlinien des Cores](https://github.com/moritztw/SidelineOS-core/blob/dev/docs/navigation-guidelines.md) einhalten:
+
+- **4-Ebenen-Navigation:** Ebene 0 (`CoreTopBar`) und Ebene 2 (`ContextSidebar`) gehören ausschließlich dem Core — Plugins rendern **keine** eigene TopBar oder Sidebar.
+- **Deklaratives Manifest (`plugin.json`):** `navigation.surface` (`'app' | 'system' | 'headless'`), `navigation.scopes` (`'team' | 'club' | 'global'`) sowie maximal **3 `sidebarGroups`** mit eindeutigen `routeSegment`s (`[a-z0-9-]+`) für echte Browser-Routen (`/modules/<id>/<routeSegment>`).
+- **Strikte Admin-Trennung:** Einstellungs-Panels werden über `navigation.settingsPanels` gezielt an `/settings/account/*` (`ui:account-panel`), `/admin/club/*` (`ui:club-panel`) oder `/admin/system/*` (`ui:system-panel`) angedockt.
+- **Archivierte Teams (`ctx.isReadOnly`):** Bei `ctx.isReadOnly === true` schreibende Buttons ausblenden/deaktivieren; Lese- und Download-Ansichten bleiben aktiv.
+- **Design-System:** Ausschließlich semantische `sl-*`-Tokens (`bg-sl-canvas`, `bg-sl-surface`, `border-sl-border`, `text-sl-heading`, `text-sl-primary`, `text-sl-muted`, `bg-sl-accent`) sowie `font-mono tabular-nums` für Zahlen, Größen und Versionen.
+
 ## Neues Plugin aus diesem Template ableiten
 
 1. **`plugin.json` anpassen:** `id`, `name`, `kurzbeschreibung`, `author`, `repositoryUrl`, `icon`, `permissions` und `navigation` (`surface`, `scopes`, bis zu 3 `sidebarGroups` und/oder `settingsPanels`).
 2. **Frontend (`src/client.tsx`):**
    - `HauptAnsicht` (für `surface: 'app'`) wertet `ctx.activeView` aus und nutzt `ctx.navigateToView(routeSegment)` für Wechsel zwischen Sidebar-Ansichten (`/modules/<id>/<routeSegment>`).
    - Schreibende UI-Aktionen bei `ctx.isReadOnly === true` (archiviertes Team) ausblenden oder deaktivieren.
-   - Ausschließlich semantische Core-Design-Tokens (`bg-sl-canvas`, `bg-sl-surface`, `border-sl-border`, `text-sl-heading`, `text-sl-primary`, `text-sl-muted`, `bg-sl-accent`, `text-sl-accent-contrast`) verwenden.
+   - Ausschließlich semantische Core-Design-Tokens verwenden.
 3. **Optional: Einstellungs-Panels (`SettingsPanel`):**
    - In `plugin.json` unter `navigation.settingsPanels` (`target: 'account' | 'club' | 'system'`) registrieren, passende Permission (`ui:account-panel` / `ui:club-panel` / `ui:system-panel`) ergänzen und `SettingsPanel` an `definierePlugin(...)` übergeben.
 4. **Optional: Headless-/Theme-Plugin:**
