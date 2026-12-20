@@ -1,12 +1,12 @@
 {
   "name": "sidelineos-templateplugin",
   "private": true,
-  "version": "2.0.0",
-  "description": "Minimales, lauffähiges Plugin-Template für SidelineOS-Core (SDK v2.0)",
+  "version": "3.0.0",
+  "description": "Minimales Full-Stack-Referenztemplate für SidelineOS-Core v0.3.0 (SDK v3.0)",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "https://github.com/moritztw/SIdelineOS-templateplugin.git"
+    "url": "https://github.com/moritztw/SidelineOS-templateplugin.git"
   },
   "type": "module",
   "scripts": {
@@ -18,9 +18,9 @@
     "clean": "rm -rf dist build-release .bundle"
   },
   "peerDependencies": {
-    "@sidelineos/plugin-sdk": "^2.0.0",
-    "lucide-react": ">=0.546.0",
-    "react": ">=19.0.0"
+    "lucide-react": ">=0.500.0",
+    "react": ">=19.0.0",
+    "react-dom": ">=19.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",

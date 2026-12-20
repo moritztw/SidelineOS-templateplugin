@@ -5,10 +5,11 @@ import zlib from 'node:zlib';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const RELEASE_DIR = path.join(ROOT_DIR, 'build-release');
+const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024; // 50 MiB Limit aus SidelineOS-Core v0.3.0
 
 /**
  * Erzeugt ein USTAR-konformes .tar.gz-Archiv ohne externe Abhängigkeiten,
- * exakt kompatibel zu `MinimalArchiveInstaller` in SidelineOS-Core v0.2.0.
+ * kompatibel zu `MinimalArchiveInstaller` in SidelineOS-Core v0.3.0.
  */
 export function erzeugeTarGzBuffer(dateien) {
   const bloecke = [];
@@ -54,6 +55,7 @@ export function erzeugeTarGzBuffer(dateien) {
 
 async function sammleDateien(dir, relPrefix, ziel) {
   const eintraege = await fs.readdir(dir, { withFileTypes: true });
+  eintraege.sort((a, b) => a.name.localeCompare(b.name));
   for (const eintrag of eintraege) {
     const vollPfad = path.join(dir, eintrag.name);
     const relPfad = `${relPrefix}/${eintrag.name}`;
@@ -69,9 +71,11 @@ async function packPlugin() {
   const manifestPath = path.join(ROOT_DIR, 'plugin.json');
   const distDir = path.join(ROOT_DIR, 'dist');
   const clientJsPath = path.join(distDir, 'client.js');
+  const serverJsPath = path.join(distDir, 'server.js');
 
   await fs.access(manifestPath);
   await fs.access(clientJsPath);
+  await fs.access(serverJsPath);
 
   const manifestBuf = await fs.readFile(manifestPath);
   const manifest = JSON.parse(manifestBuf.toString('utf8'));
@@ -82,17 +86,10 @@ async function packPlugin() {
   };
   await sammleDateien(distDir, 'dist', dateien);
 
-  const migrationsDir = path.join(ROOT_DIR, 'migrations');
-  try {
-    const stat = await fs.stat(migrationsDir);
-    if (stat.isDirectory()) {
-      await sammleDateien(migrationsDir, 'migrations', dateien);
-    }
-  } catch {
-    // Keine Migrationen vorhanden — für reines UI-Template zulässig
-  }
-
   const tarGzBuffer = erzeugeTarGzBuffer(dateien);
+  if (tarGzBuffer.length > MAX_ARCHIVE_BYTES) {
+    throw new Error(`Archiv überschreitet das 50-MiB-Limit (${tarGzBuffer.length} Bytes).`);
+  }
   const sha256 = crypto.createHash('sha256').update(tarGzBuffer).digest('hex');
 
   await fs.rm(RELEASE_DIR, { recursive: true, force: true });
@@ -105,7 +102,9 @@ async function packPlugin() {
   );
   await fs.copyFile(manifestPath, path.join(RELEASE_DIR, 'plugin.json'));
 
-  console.log(`Release-Paket erstellt: build-release/${bundleName} (sha256: ${sha256})`);
+  console.log(
+    `Release-Paket erstellt: build-release/${bundleName} (${tarGzBuffer.length} Bytes, sha256: ${sha256})`
+  );
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

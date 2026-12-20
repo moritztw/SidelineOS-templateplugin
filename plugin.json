@@ -1,17 +1,28 @@
 {
   "id": "templateplugin",
-  "name": "Template Plugin",
-  "kurzbeschreibung": "Minimales, funktionsfreies Plugin-Template für SidelineOS-Core (SDK v2.0).",
-  "version": "2.0.0",
-  "sdkVersion": "2.0",
-  "minCoreVersion": "0.2.0",
-  "author": "moritztw",
-  "repositoryUrl": "https://github.com/moritztw/SIdelineOS-templateplugin",
+  "name": "Template-Referenz",
+  "kurzbeschreibung": "Minimales Full-Stack-Referenzmodul für SidelineOS v0.3.0 mit Spaces, Freigaben, Entitäten und Kennzahlen.",
+  "version": "3.0.0",
+  "sdkVersion": "3.0",
+  "minCoreVersion": "0.3.0",
+  "catalogCategory": "dev",
   "icon": "puzzle",
-  "permissions": [],
+  "author": "moritztw",
+  "repositoryUrl": "https://github.com/moritztw/SidelineOS-templateplugin",
+  "storagePrefix": "plugins/templateplugin",
+  "permissions": [
+    "db:plugin-schema",
+    "grants:manage",
+    "metrics:emit",
+    "ui:entity-embed"
+  ],
   "navigation": {
     "surface": "app",
-    "scopes": ["team"],
+    "scopes": ["user", "space"],
+    "section": "tools",
+    "order": 90,
+    "layout": "standard",
+    "defaultSidebarCollapsed": false,
     "sidebarGroups": [
       {
         "id": "general",
@@ -20,10 +31,58 @@
           {
             "id": "overview",
             "label": "Übersicht",
-            "routeSegment": "overview"
+            "routeSegment": ""
+          },
+          {
+            "id": "items",
+            "label": "Notizen",
+            "routeSegment": "items"
           }
         ]
       }
     ]
-  }
+  },
+  "entities": [
+    {
+      "type": "note",
+      "kind": "item",
+      "label": "Notiz",
+      "labelEn": "Note",
+      "pluralLabel": "Notizen",
+      "pluralLabelEn": "Notes",
+      "description": "Referenz-Eintrag mit Scope-Trennung, Freigaben und Anhängen.",
+      "icon": "file-text",
+      "modes": ["chip", "card", "embed"],
+      "scopes": ["user", "space"],
+      "pickerEnabled": true,
+      "pinnableToHome": true,
+      "quickCreate": {
+        "label": "Neue Notiz",
+        "labelEn": "New note",
+        "routeSegment": "items"
+      }
+    },
+    {
+      "type": "preset",
+      "presetId": "latest-note",
+      "kind": "preset",
+      "label": "Neueste Notiz",
+      "labelEn": "Latest note",
+      "description": "Zeigt die zuletzt aktualisierte Notiz im gewählten Bezugskontext.",
+      "icon": "sparkles",
+      "modes": ["card", "embed"],
+      "scopes": ["user", "space"],
+      "pinnableToHome": true,
+      "defaultPinned": false,
+      "defaultSpan": "half",
+      "allowedSubjectModes": ["space", "viewer", "pin_creator", "member"],
+      "defaultSubjectMode": "space"
+    }
+  ],
+  "entityRoutes": [
+    {
+      "entityType": "note",
+      "routeTemplate": "items/:id"
+    }
+  ]
 }
